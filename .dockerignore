@@ -1,0 +1,8 @@
+.git
+.gitignore
+config.php
+.env
+.env.*
+data/*.json
+stitch_griya_batik_homestay_ui
+stitch_griya_batik_homestay_ui.zip
