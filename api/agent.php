@@ -553,7 +553,7 @@ function run_local_fallback_agent($message, $state, $kb, $isManagerVerified) {
  * Helper OpenAI-compatible Chat Completions dengan Function Calling
  * Mendukung GitHub Models, OpenRouter Free Tier, dan Groq secara seragam.
  */
-function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpointUrl, $apiKey, $model, $engineName) {
+function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpointUrl, $apiKey, $model, $engineName, $extraHeaders = []) {
     if ($apiKey === '' || !function_exists('curl_init')) {
         return null;
     }
@@ -584,14 +584,17 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
             'temperature' => 0.2,
         ];
 
+        $headers = array_merge([
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey,
+            'User-Agent: GriyaBatikHomestay/1.0',
+        ], $extraHeaders);
+
         $ch = curl_init($endpointUrl);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'Authorization: Bearer ' . $apiKey,
-            ],
+            CURLOPT_HTTPHEADER => $headers,
             CURLOPT_POSTFIELDS => json_encode($body),
             CURLOPT_TIMEOUT => 20,
         ]);
@@ -600,6 +603,7 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
         curl_close($ch);
 
         if ($respRaw === false || $httpCode >= 400) {
+            error_log("AI provider {$engineName} error: HTTP {$httpCode}");
             return null;
         }
 
@@ -673,18 +677,24 @@ $openAiProviders = [
         'key' => get_env_or_const('GITHUB_TOKEN'),
         'model' => get_env_or_const('GITHUB_MODEL', 'openai/gpt-4o-mini'),
         'engine' => 'github_models_function_calling',
+        'headers' => [
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+        ],
     ],
     [
         'url' => 'https://openrouter.ai/api/v1/chat/completions',
         'key' => get_env_or_const('OPENROUTER_API_KEY'),
         'model' => get_env_or_const('OPENROUTER_MODEL', 'openrouter/free'),
         'engine' => 'openrouter_function_calling',
+        'headers' => [],
     ],
     [
         'url' => 'https://api.groq.com/openai/v1/chat/completions',
         'key' => get_env_or_const('GROQ_API_KEY'),
         'model' => get_env_or_const('GROQ_MODEL', 'llama-3.3-70b-versatile'),
         'engine' => 'groq_function_calling',
+        'headers' => [],
     ],
 ];
 
@@ -696,7 +706,8 @@ foreach ($openAiProviders as $provider) {
         $provider['url'],
         $provider['key'],
         $provider['model'],
-        $provider['engine']
+        $provider['engine'],
+        $provider['headers']
     );
     if ($aiResult !== null && $aiResult['reply'] !== '') {
         echo json_encode($aiResult, JSON_UNESCAPED_UNICODE);
