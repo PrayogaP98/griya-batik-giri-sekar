@@ -595,6 +595,7 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
         $ch = curl_init($endpointUrl);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_POST => true,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_POSTFIELDS => json_encode($body),
@@ -602,6 +603,7 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
         ]);
         $respRaw = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $curlErr = curl_error($ch);
         curl_close($ch);
 
@@ -614,7 +616,16 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
         $resp = json_decode($respRaw, true);
         $msg = $resp['choices'][0]['message'] ?? null;
         if (!is_array($msg)) {
-            $diag = ['provider' => $engineName, 'step' => $step, 'status' => 'invalid_json'];
+            $diag = [
+                'provider' => $engineName,
+                'step' => $step,
+                'http' => $httpCode,
+                'status' => 'invalid_json',
+                'ct' => (string) $contentType,
+                'len' => strlen((string) $respRaw),
+                'json_err' => json_last_error_msg(),
+                'keys' => is_array($resp) ? array_keys($resp) : substr(preg_replace('/\s+/', ' ', (string) $respRaw), 0, 80),
+            ];
             return null;
         }
 
