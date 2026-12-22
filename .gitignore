@@ -1,0 +1,23 @@
+# Konfigurasi lokal & rahasia (jangan pernah di-commit)
+config.php
+.env
+.env.*
+!.env.example
+
+# Data runtime, log, cache, dan upload
+data/*.json
+vendor/
+logs/
+*.log
+uploads/
+
+# Dump database berisi data asli
+*.sql.gz
+*dump*.sql
+*backup*.sql
+
+# Aset mentah desain & file OS/editor
+stitch_griya_batik_homestay_ui/
+stitch_griya_batik_homestay_ui.zip
+.DS_Store
+Thumbs.db

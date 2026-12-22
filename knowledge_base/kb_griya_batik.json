@@ -1,0 +1,120 @@
+{
+  "metadata": {
+    "nama_homestay": "Griya Batik Giri Sekar Homestay",
+    "pemilik": "Bu Indri",
+    "alamat": "Jl. Tegal Panggung No. 52, Tegalpanggung, Danurejan, Yogyakarta",
+    "versi": "3.0",
+    "terakhir_ditinjau": "2026-12-21"
+  },
+  "km_01_profil": {
+    "id": "KM-01",
+    "judul": "Profil & Gambaran Jujur Homestay",
+    "ringkasan": "Griya Batik Giri Sekar adalah penginapan harian sederhana bernuansa rumahan di tengah kampung kota Yogyakarta, milik Bu Indri. Penginapan ini bukan hotel berbintang, sehingga tidak memiliki resepsionis 24 jam maupun layanan kamar (room service). Cocok untuk wisatawan yang mencari tempat istirahat tenang, bersih, dan terjangkau."
+  },
+  "km_02_kategori_dan_fasilitas": {
+    "id": "KM-02",
+    "judul": "Kategori Kamar & Fasilitas Apa Adanya",
+    "tipe_kamar": [
+      {
+        "kode_tipe": "standar",
+        "nama": "Kamar Harian Standar",
+        "jumlah_unit": 11,
+        "kode_unit": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "09",
+          "10",
+          "11"
+        ],
+        "kapasitas": "1–2 orang (sesuai konfirmasi pemilik)",
+        "tarif": "Rp 150.000 / malam",
+        "fasilitas_ada": [
+          "Kipas angin",
+          "Toilet",
+          "Tempat tidur sederhana",
+          "Suasana kampung kota yang tenang"
+        ],
+        "fasilitas_tidak_ada": [
+          "Bukan AC (menggunakan kipas angin)",
+          "Tanpa resepsionis 24 jam",
+          "Tanpa pelayan kamar (room service)",
+          "Tanpa sarapan hotel"
+        ]
+      },
+      {
+        "kode_tipe": "keluarga",
+        "nama": "Kamar Keluarga (AC)",
+        "jumlah_unit": 2,
+        "kode_unit": [
+          "KEL-01",
+          "KEL-02"
+        ],
+        "kapasitas": "4 orang",
+        "tarif": "Rp 450.000 / malam",
+        "fasilitas_ada": [
+          "3 tempat tidur",
+          "AC",
+          "TV",
+          "Dapur",
+          "Kamar mandi sharing"
+        ],
+        "fasilitas_tidak_ada": [
+          "Kamar mandi dalam pribadi (kamar mandi sharing)",
+          "Tanpa resepsionis 24 jam",
+          "Tanpa pelayan kamar (room service)",
+          "Tanpa sarapan hotel"
+        ]
+      }
+    ]
+  },
+  "km_03_waktu_dan_aturan": {
+    "id": "KM-03",
+    "judul": "Jam Check-in, Check-out & Aturan Menginap",
+    "check_in": "14.00 WIB (catatan: perlu konfirmasi akhir Bu Indri terkait selisih pukul 13.00 di beberapa listing platform)",
+    "check_out": "12.00 WIB",
+    "permintaan_khusus": "Permintaan check-in lebih awal atau kedatangan larut malam harus dikomunikasikan dan disetujui langsung oleh Bu Indri lewat WhatsApp.",
+    "aturan_menginap": [
+      "Menjaga ketenangan lingkungan kampung sekitar, terutama pada malam hari.",
+      "Konfirmasi waktu kedatangan ke Bu Indri karena tidak ada resepsionis yang berjaga terus-menerus.",
+      "Tamu menjaga kebersihan kamar dan fasilitas bersama."
+    ]
+  },
+  "km_04_pemesanan_dan_anti_penipuan": {
+    "id": "KM-04",
+    "judul": "Kanal Pemesanan Resmi & Peringatan Penipuan",
+    "peringatan": "Waspada penipuan! Pernah ada calon tamu yang mentransfer ke pihak yang mengatasnamakan homestay. Pemesanan dan pembayaran hanya sah melalui kanal resmi atau langsung ke Bu Indri.",
+    "kanal_resmi": [
+      "WhatsApp Resmi Bu Indri: {{WHATSAPP_DISPLAY}}",
+      "Platform listing resmi yang terhubung dengan Bu Indri: [ISI_NAMA_PLATFORM_RESMI]"
+    ],
+    "alur_pemesanan": [
+      "Cek status ketersediaan kamar di website atau tanyakan lewat asisten.",
+      "Hubungi Bu Indri melalui WhatsApp atau kanal resmi untuk memastikan jadwal dan pembayaran.",
+      "Setelah disepakati, isi Google Form konfirmasi menginap menggunakan kode konfirmasi dari Bu Indri agar status kamar tercatat di website."
+    ]
+  },
+  "km_05_arti_status_kamar": {
+    "id": "KM-05",
+    "judul": "Penjelasan 3 Status Kamar",
+    "disclaimer": "Status bersifat informasi. Konfirmasi ketersediaan ke Bu Indri sebelum datang.",
+    "status": {
+      "Tersedia": "Kamar siap ditempati untuk saat ini.",
+      "Terisi": "Kamar sedang dihuni. Diperkirakan kosong setelah tanggal dan jam check-out pukul 12.00 WIB.",
+      "Sedang dirapikan": "Tamu baru saja check-out dan kamar sedang dibersihkan oleh petugas sebelum kembali tersedia."
+    }
+  },
+  "km_06_tata_kelola_privasi": {
+    "id": "KM-06",
+    "judul": "Tata Kelola Data & Privasi Tamu",
+    "prinsip": [
+      "Website dan AI tidak meminta maupun menyimpan foto KTP, NIK, nomor HP pribadi tamu, atau bukti transfer.",
+      "AI hanya membaca Knowledge Base resmi dan status kamar; AI tidak dapat mengubah status kamar tanpa akses Pengelola ber-PIN."
+    ]
+  }
+}
