@@ -19,9 +19,11 @@ if (!function_exists('gbgs_env')) {
     }
 }
 
-// 1. Google Gemini API (Free Tier dari https://aistudio.google.com)
+// 1. Google Gemini API / Groq API (Free Tier)
 define('GEMINI_API_KEY', gbgs_env('GEMINI_API_KEY', ''));
 define('GEMINI_MODEL', gbgs_env('GEMINI_MODEL', 'gemini-2.5-flash'));
+define('GROQ_API_KEY', gbgs_env('GROQ_API_KEY', ''));
+define('GROQ_MODEL', gbgs_env('GROQ_MODEL', 'llama-3.3-70b-versatile'));
 
 // 2. Google Sheets / Apps Script Web App URL (akhiran /exec)
 define('GOOGLE_SHEETS_JSON_URL', gbgs_env('GOOGLE_SHEETS_JSON_URL', ''));

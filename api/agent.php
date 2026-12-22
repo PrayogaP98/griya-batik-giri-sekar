@@ -101,14 +101,7 @@ function execute_agent_tool($toolName, $args, $isManagerVerified) {
     }
 }
 
-/**
- * Gemini API (Free Tier) dengan Function Calling
- */
-function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
-    if (GEMINI_API_KEY === '' || !function_exists('curl_init')) {
-        return null;
-    }
-
+function build_agent_prompt_and_tools($kb, $isManagerVerified) {
     $roleNote = $isManagerVerified
         ? 'MODE PENGELOLA TERVERIFIKASI (Bu Indri / Petugas Kebersihan). Anda boleh memanggil ubah_status_oleh_pengelola atau perpanjang_kamar_oleh_pengelola bila diminta.'
         : 'MODE CALON TAMU PUBLIK. Anda DILARANG keras mengubah status kamar. Jika ada yang meminta mengubah status kamar, tolak dengan sopan.';
@@ -129,14 +122,14 @@ function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
             'name' => 'cek_status_kamar',
             'description' => 'Membaca status ketersediaan terkini untuk 11 Kamar Harian Standar dan Kamar Keluarga beserta waktu pembaruan.',
             'parameters' => [
-                'type' => 'OBJECT',
+                'type' => 'object',
                 'properties' => [
                     'tipe' => [
-                        'type' => 'STRING',
+                        'type' => 'string',
                         'description' => "Filter tipe kamar: 'semua', 'standar', atau 'keluarga'.",
                     ],
                     'hanya_tersedia' => [
-                        'type' => 'BOOLEAN',
+                        'type' => 'boolean',
                         'description' => 'True jika hanya ingin menampilkan kamar berstatus Tersedia.',
                     ],
                 ],
@@ -146,10 +139,10 @@ function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
             'name' => 'buat_eskalasi_whatsapp',
             'description' => 'Membuat kartu draf pesan WhatsApp siap kirim ke Bu Indri untuk permintaan khusus, pemesanan, atau hal di luar Knowledge Base.',
             'parameters' => [
-                'type' => 'OBJECT',
+                'type' => 'object',
                 'properties' => [
                     'ringkasan_kebutuhan' => [
-                        'type' => 'STRING',
+                        'type' => 'string',
                         'description' => 'Ringkasan singkat dan jelas kebutuhan tamu dalam bahasa Indonesia.',
                     ],
                 ],
@@ -163,12 +156,12 @@ function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
             'name' => 'ubah_status_oleh_pengelola',
             'description' => 'Mengubah status kamar oleh Bu Indri atau petugas kebersihan (Tersedia, Terisi, atau Sedang dirapikan).',
             'parameters' => [
-                'type' => 'OBJECT',
+                'type' => 'object',
                 'properties' => [
-                    'kode_kamar' => ['type' => 'STRING', 'description' => "Kode kamar, misal '01'..'11', 'KEL-01', atau 'KEL-02'."],
-                    'status_baru' => ['type' => 'STRING', 'description' => "Harus salah satu: 'Tersedia', 'Terisi', atau 'Sedang dirapikan'."],
-                    'jumlah_malam' => ['type' => 'INTEGER', 'description' => 'Jumlah malam jika status baru Terisi (default 1).'],
-                    'catatan' => ['type' => 'STRING', 'description' => 'Catatan singkat perubahan.'],
+                    'kode_kamar' => ['type' => 'string', 'description' => "Kode kamar, misal '01'..'11', 'KEL-01', atau 'KEL-02'."],
+                    'status_baru' => ['type' => 'string', 'description' => "Harus salah satu: 'Tersedia', 'Terisi', atau 'Sedang dirapikan'."],
+                    'jumlah_malam' => ['type' => 'integer', 'description' => 'Jumlah malam jika status baru Terisi (default 1).'],
+                    'catatan' => ['type' => 'string', 'description' => 'Catatan singkat perubahan.'],
                 ],
                 'required' => ['kode_kamar', 'status_baru'],
             ],
@@ -177,15 +170,36 @@ function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
             'name' => 'perpanjang_kamar_oleh_pengelola',
             'description' => 'Menambah jumlah malam untuk kamar yang sedang berstatus Terisi.',
             'parameters' => [
-                'type' => 'OBJECT',
+                'type' => 'object',
                 'properties' => [
-                    'kode_kamar' => ['type' => 'STRING', 'description' => "Kode kamar, misal '02', 'KEL-01', atau 'KEL-02'."],
-                    'tambahan_malam' => ['type' => 'INTEGER', 'description' => 'Jumlah tambahan malam (minimal 1).'],
+                    'kode_kamar' => ['type' => 'string', 'description' => "Kode kamar, misal '02', 'KEL-01', atau 'KEL-02'."],
+                    'tambahan_malam' => ['type' => 'integer', 'description' => 'Jumlah tambahan malam (minimal 1).'],
                 ],
                 'required' => ['kode_kamar', 'tambahan_malam'],
             ],
         ];
     }
+
+    return [$systemPrompt, $declarations];
+}
+
+/**
+ * Gemini API (Free Tier) dengan Function Calling
+ */
+function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
+    if (!defined('GEMINI_API_KEY') || GEMINI_API_KEY === '' || !function_exists('curl_init')) {
+        return null;
+    }
+
+    list($systemPrompt, $declarations) = build_agent_prompt_and_tools($kb, $isManagerVerified);
+    $geminiDeclarations = array_map(function ($decl) {
+        $decl['parameters']['type'] = strtoupper($decl['parameters']['type']);
+        foreach ($decl['parameters']['properties'] as &$prop) {
+            $prop['type'] = strtoupper($prop['type']);
+        }
+        unset($prop);
+        return $decl;
+    }, $declarations);
 
     $contents = [[
         'role' => 'user',
@@ -200,7 +214,7 @@ function call_gemini_agent($message, $state, $kb, $isManagerVerified) {
         $body = [
             'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
             'contents' => $contents,
-            'tools' => [['functionDeclarations' => $declarations]],
+            'tools' => [['functionDeclarations' => $geminiDeclarations]],
             'generationConfig' => ['temperature' => 0.2],
         ];
 
@@ -535,10 +549,123 @@ function run_local_fallback_agent($message, $state, $kb, $isManagerVerified) {
     ];
 }
 
-// Jalankan Gemini API dulu jika ada key; jika tidak tersedia/gagal, pakai fallback lokal
+/**
+ * Groq API (Free Tier, OpenAI-compatible) dengan Function Calling
+ */
+function call_groq_agent($message, $state, $kb, $isManagerVerified) {
+    $groqKey = defined('GROQ_API_KEY') ? GROQ_API_KEY : (getenv('GROQ_API_KEY') ?: '');
+    if ($groqKey === '' || !function_exists('curl_init')) {
+        return null;
+    }
+
+    $groqModel = (defined('GROQ_MODEL') && GROQ_MODEL !== '')
+        ? GROQ_MODEL
+        : (getenv('GROQ_MODEL') ?: 'llama-3.3-70b-versatile');
+
+    list($systemPrompt, $declarations) = build_agent_prompt_and_tools($kb, $isManagerVerified);
+    $tools = array_map(function ($decl) {
+        return [
+            'type' => 'function',
+            'function' => $decl,
+        ];
+    }, $declarations);
+
+    $messages = [
+        ['role' => 'system', 'content' => $systemPrompt],
+        ['role' => 'user', 'content' => $message],
+    ];
+
+    $waCard = null;
+    $roomsUpdated = false;
+    $usedTools = [];
+
+    for ($step = 0; $step < 3; $step++) {
+        $body = [
+            'model' => $groqModel,
+            'messages' => $messages,
+            'tools' => $tools,
+            'tool_choice' => 'auto',
+            'temperature' => 0.2,
+        ];
+
+        $ch = curl_init('https://api.groq.com/openai/v1/chat/completions');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $groqKey,
+            ],
+            CURLOPT_POSTFIELDS => json_encode($body),
+            CURLOPT_TIMEOUT => 18,
+        ]);
+        $respRaw = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($respRaw === false || $httpCode >= 400) {
+            return null;
+        }
+
+        $resp = json_decode($respRaw, true);
+        $msg = $resp['choices'][0]['message'] ?? null;
+        if (!is_array($msg)) {
+            return null;
+        }
+
+        $messages[] = $msg;
+        $toolCalls = $msg['tool_calls'] ?? [];
+        if (empty($toolCalls)) {
+            $replyText = trim((string) ($msg['content'] ?? ''));
+            if ($replyText === '') {
+                return null;
+            }
+            return [
+                'ok' => true,
+                'reply' => $replyText,
+                'engine' => 'groq_function_calling',
+                'tools_used' => $usedTools,
+                'source_label' => 'Sumber: Knowledge Base Resmi & Status Kamar Live',
+                'wa_card' => $waCard,
+                'rooms_updated' => $roomsUpdated,
+            ];
+        }
+
+        foreach ($toolCalls as $tc) {
+            $name = $tc['function']['name'] ?? '';
+            $rawArgs = $tc['function']['arguments'] ?? '{}';
+            $args = is_string($rawArgs) ? (json_decode($rawArgs, true) ?: []) : (is_array($rawArgs) ? $rawArgs : []);
+            $usedTools[] = $name;
+            $result = execute_agent_tool($name, $args, $isManagerVerified);
+
+            if (!empty($result['wa_card'])) {
+                $waCard = $result['wa_card'];
+            }
+            if (in_array($name, ['ubah_status_oleh_pengelola', 'perpanjang_kamar_oleh_pengelola'], true) && !empty($result['ok'])) {
+                $roomsUpdated = true;
+            }
+
+            $messages[] = [
+                'role' => 'tool',
+                'tool_call_id' => $tc['id'] ?? $name,
+                'content' => json_encode($result, JSON_UNESCAPED_UNICODE),
+            ];
+        }
+    }
+
+    return null;
+}
+
+// Jalankan Gemini API atau Groq API jika ada key aktif; jika tidak tersedia/gagal, pakai fallback lokal
 $geminiResult = call_gemini_agent($message, $state, $kb, $isManagerVerified);
 if ($geminiResult !== null && $geminiResult['reply'] !== '') {
     echo json_encode($geminiResult, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+$groqResult = call_groq_agent($message, $state, $kb, $isManagerVerified);
+if ($groqResult !== null && $groqResult['reply'] !== '') {
+    echo json_encode($groqResult, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
