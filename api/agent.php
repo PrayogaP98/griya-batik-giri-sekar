@@ -550,17 +550,13 @@ function run_local_fallback_agent($message, $state, $kb, $isManagerVerified) {
 }
 
 /**
- * Groq API (Free Tier, OpenAI-compatible) dengan Function Calling
+ * Helper OpenAI-compatible Chat Completions dengan Function Calling
+ * Mendukung GitHub Models, OpenRouter Free Tier, dan Groq secara seragam.
  */
-function call_groq_agent($message, $state, $kb, $isManagerVerified) {
-    $groqKey = defined('GROQ_API_KEY') ? GROQ_API_KEY : (getenv('GROQ_API_KEY') ?: '');
-    if ($groqKey === '' || !function_exists('curl_init')) {
+function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpointUrl, $apiKey, $model, $engineName) {
+    if ($apiKey === '' || !function_exists('curl_init')) {
         return null;
     }
-
-    $groqModel = (defined('GROQ_MODEL') && GROQ_MODEL !== '')
-        ? GROQ_MODEL
-        : (getenv('GROQ_MODEL') ?: 'llama-3.3-70b-versatile');
 
     list($systemPrompt, $declarations) = build_agent_prompt_and_tools($kb, $isManagerVerified);
     $tools = array_map(function ($decl) {
@@ -581,23 +577,23 @@ function call_groq_agent($message, $state, $kb, $isManagerVerified) {
 
     for ($step = 0; $step < 3; $step++) {
         $body = [
-            'model' => $groqModel,
+            'model' => $model,
             'messages' => $messages,
             'tools' => $tools,
             'tool_choice' => 'auto',
             'temperature' => 0.2,
         ];
 
-        $ch = curl_init('https://api.groq.com/openai/v1/chat/completions');
+        $ch = curl_init($endpointUrl);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_POST => true,
             CURLOPT_HTTPHEADER => [
                 'Content-Type: application/json',
-                'Authorization: Bearer ' . $groqKey,
+                'Authorization: Bearer ' . $apiKey,
             ],
             CURLOPT_POSTFIELDS => json_encode($body),
-            CURLOPT_TIMEOUT => 18,
+            CURLOPT_TIMEOUT => 20,
         ]);
         $respRaw = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -623,7 +619,7 @@ function call_groq_agent($message, $state, $kb, $isManagerVerified) {
             return [
                 'ok' => true,
                 'reply' => $replyText,
-                'engine' => 'groq_function_calling',
+                'engine' => $engineName,
                 'tools_used' => $usedTools,
                 'source_label' => 'Sumber: Knowledge Base Resmi & Status Kamar Live',
                 'wa_card' => $waCard,
@@ -656,17 +652,56 @@ function call_groq_agent($message, $state, $kb, $isManagerVerified) {
     return null;
 }
 
-// Jalankan Gemini API atau Groq API jika ada key aktif; jika tidak tersedia/gagal, pakai fallback lokal
+function get_env_or_const($constName, $default = '') {
+    if (defined($constName) && constant($constName) !== '') {
+        return constant($constName);
+    }
+    $val = getenv($constName);
+    return ($val !== false && $val !== '') ? $val : $default;
+}
+
+// Jalankan AI eksternal (Gemini / GitHub Models / OpenRouter / Groq); jika gagal/kosong, pakai fallback lokal
 $geminiResult = call_gemini_agent($message, $state, $kb, $isManagerVerified);
 if ($geminiResult !== null && $geminiResult['reply'] !== '') {
     echo json_encode($geminiResult, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$groqResult = call_groq_agent($message, $state, $kb, $isManagerVerified);
-if ($groqResult !== null && $groqResult['reply'] !== '') {
-    echo json_encode($groqResult, JSON_UNESCAPED_UNICODE);
-    exit;
+$openAiProviders = [
+    [
+        'url' => 'https://models.github.ai/inference/chat/completions',
+        'key' => get_env_or_const('GITHUB_TOKEN'),
+        'model' => get_env_or_const('GITHUB_MODEL', 'openai/gpt-4o-mini'),
+        'engine' => 'github_models_function_calling',
+    ],
+    [
+        'url' => 'https://openrouter.ai/api/v1/chat/completions',
+        'key' => get_env_or_const('OPENROUTER_API_KEY'),
+        'model' => get_env_or_const('OPENROUTER_MODEL', 'openrouter/free'),
+        'engine' => 'openrouter_function_calling',
+    ],
+    [
+        'url' => 'https://api.groq.com/openai/v1/chat/completions',
+        'key' => get_env_or_const('GROQ_API_KEY'),
+        'model' => get_env_or_const('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+        'engine' => 'groq_function_calling',
+    ],
+];
+
+foreach ($openAiProviders as $provider) {
+    $aiResult = call_openai_compatible_agent(
+        $message,
+        $kb,
+        $isManagerVerified,
+        $provider['url'],
+        $provider['key'],
+        $provider['model'],
+        $provider['engine']
+    );
+    if ($aiResult !== null && $aiResult['reply'] !== '') {
+        echo json_encode($aiResult, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 }
 
 $fallbackResult = run_local_fallback_agent($message, $state, $kb, $isManagerVerified);

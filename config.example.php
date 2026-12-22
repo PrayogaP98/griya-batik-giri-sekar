@@ -19,9 +19,13 @@ if (!function_exists('gbgs_env')) {
     }
 }
 
-// 1. Google Gemini API / Groq API (Free Tier)
+// 1. Provider AI Agent Free Tier (Gemini / GitHub Models / OpenRouter / Groq)
 define('GEMINI_API_KEY', gbgs_env('GEMINI_API_KEY', ''));
 define('GEMINI_MODEL', gbgs_env('GEMINI_MODEL', 'gemini-2.5-flash'));
+define('GITHUB_TOKEN', gbgs_env('GITHUB_TOKEN', ''));
+define('GITHUB_MODEL', gbgs_env('GITHUB_MODEL', 'openai/gpt-4o-mini'));
+define('OPENROUTER_API_KEY', gbgs_env('OPENROUTER_API_KEY', ''));
+define('OPENROUTER_MODEL', gbgs_env('OPENROUTER_MODEL', 'openrouter/free'));
 define('GROQ_API_KEY', gbgs_env('GROQ_API_KEY', ''));
 define('GROQ_MODEL', gbgs_env('GROQ_MODEL', 'llama-3.3-70b-versatile'));
 
