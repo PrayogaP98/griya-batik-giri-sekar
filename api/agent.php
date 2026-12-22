@@ -553,8 +553,10 @@ function run_local_fallback_agent($message, $state, $kb, $isManagerVerified) {
  * Helper OpenAI-compatible Chat Completions dengan Function Calling
  * Mendukung GitHub Models, OpenRouter Free Tier, dan Groq secara seragam.
  */
-function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpointUrl, $apiKey, $model, $engineName, $extraHeaders = []) {
+function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpointUrl, $apiKey, $model, $engineName, $extraHeaders = [], &$diag = null) {
+    $apiKey = trim((string) $apiKey);
     if ($apiKey === '' || !function_exists('curl_init')) {
+        $diag = ['provider' => $engineName, 'status' => 'no_key'];
         return null;
     }
 
@@ -600,24 +602,36 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
         ]);
         $respRaw = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
         curl_close($ch);
 
         if ($respRaw === false || $httpCode >= 400) {
-            error_log("AI provider {$engineName} error: HTTP {$httpCode}");
+            $diag = ['provider' => $engineName, 'step' => $step, 'http' => $httpCode, 'curl_err' => $curlErr !== '' ? 'yes' : 'no'];
+            @file_put_contents('php://stderr', "AI provider {$engineName} error: HTTP {$httpCode}\n");
             return null;
         }
 
         $resp = json_decode($respRaw, true);
         $msg = $resp['choices'][0]['message'] ?? null;
         if (!is_array($msg)) {
+            $diag = ['provider' => $engineName, 'step' => $step, 'status' => 'invalid_json'];
             return null;
         }
 
-        $messages[] = $msg;
         $toolCalls = $msg['tool_calls'] ?? [];
+        $assistantMsg = [
+            'role' => 'assistant',
+            'content' => array_key_exists('content', $msg) ? $msg['content'] : null,
+        ];
+        if (!empty($toolCalls)) {
+            $assistantMsg['tool_calls'] = $toolCalls;
+        }
+        $messages[] = $assistantMsg;
+
         if (empty($toolCalls)) {
             $replyText = trim((string) ($msg['content'] ?? ''));
             if ($replyText === '') {
+                $diag = ['provider' => $engineName, 'step' => $step, 'status' => 'empty_reply'];
                 return null;
             }
             return [
@@ -657,11 +671,20 @@ function call_openai_compatible_agent($message, $kb, $isManagerVerified, $endpoi
 }
 
 function get_env_or_const($constName, $default = '') {
-    if (defined($constName) && constant($constName) !== '') {
-        return constant($constName);
+    if (defined($constName) && trim((string) constant($constName)) !== '') {
+        return trim((string) constant($constName));
     }
     $val = getenv($constName);
-    return ($val !== false && $val !== '') ? $val : $default;
+    if ($val !== false && trim((string) $val) !== '') {
+        return trim((string) $val);
+    }
+    if (isset($_ENV[$constName]) && trim((string) $_ENV[$constName]) !== '') {
+        return trim((string) $_ENV[$constName]);
+    }
+    if (isset($_SERVER[$constName]) && trim((string) $_SERVER[$constName]) !== '') {
+        return trim((string) $_SERVER[$constName]);
+    }
+    return $default;
 }
 
 // Jalankan AI eksternal (Gemini / GitHub Models / OpenRouter / Groq); jika gagal/kosong, pakai fallback lokal
@@ -698,7 +721,9 @@ $openAiProviders = [
     ],
 ];
 
+$aiDiagnostics = [];
 foreach ($openAiProviders as $provider) {
+    $diag = null;
     $aiResult = call_openai_compatible_agent(
         $message,
         $kb,
@@ -707,13 +732,18 @@ foreach ($openAiProviders as $provider) {
         $provider['key'],
         $provider['model'],
         $provider['engine'],
-        $provider['headers']
+        $provider['headers'],
+        $diag
     );
     if ($aiResult !== null && $aiResult['reply'] !== '') {
         echo json_encode($aiResult, JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if ($diag !== null) {
+        $aiDiagnostics[] = $diag;
+    }
 }
 
 $fallbackResult = run_local_fallback_agent($message, $state, $kb, $isManagerVerified);
+$fallbackResult['ai_diagnostics'] = $aiDiagnostics;
 echo json_encode($fallbackResult, JSON_UNESCAPED_UNICODE);
